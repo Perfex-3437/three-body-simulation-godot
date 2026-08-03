@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3-Body Problem Simulation</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #050505; color: white; font-family: sans-serif; }
+        canvas { display: block; }
+        .ui { position: absolute; top: 20px; left: 20px; pointer-events: none; }
+        h1 { margin: 0; font-size: 1.2rem; opacity: 0.8; }
+        p { font-size: 0.8rem; opacity: 0.6; }
+    </style>
+</head>
+<body>
+    <div class="ui">
+        <h1>3-Body Simulation</h1>
+        <p>A web-based preview of the Godot project logic.</p>
+    </div>
+    <canvas id="simCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        const G = 5000;
+        const DT = 0.016; // Approx 60fps
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        class Body {
+            constructor(x, y, vx, vy, mass, color) {
+                this.pos = { x, y };
+                this.vel = { x: vx, y: vy };
+                this.acc = { x: 0, y: 0 };
+                this.mass = mass;
+                this.color = color;
+                this.path = [];
+            }
+
+            draw() {
+                // Draw path
+                ctx.beginPath();
+                ctx.strokeStyle = this.color;
+                ctx.globalAlpha = 0.3;
+                for (let i = 0; i < this.path.length; i++) {
+                    const p = this.path[i];
+                    if (i === 0) ctx.moveTo(p.x, p.y);
+                    else ctx.lineTo(p.x, p.y);
+                }
+                ctx.stroke();
+
+                // Draw body
+                ctx.globalAlpha = 1.0;
+                ctx.beginPath();
+                ctx.arc(this.pos.x, this.pos.y, Math.sqrt(this.mass) * 0.5, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = this.color;
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            }
+
+            update() {
+                this.vel.x += this.acc.x * DT;
+                this.vel.y += this.acc.y * DT;
+                this.pos.x += this.vel.x * DT;
+                this.pos.y += this.vel.y * DT;
+                this.acc = { x: 0, y: 0 };
+
+                this.path.push({ ...this.pos });
+                if (this.path.length > 200) this.path.shift();
+            }
+        }
+
+        const bodies = [
+            new Body(canvas.width/2 - 150, canvas.height/2, 0, 150, 400, '#ff4757'),
+            new Body(canvas.width/2 + 150, canvas.height/2, 0, -150, 400, '#2e97ff'),
+            new Body(canvas.width/2, canvas.height/2 - 150, 150, 0, 400, '#2ed573')
+        ];
+
+        function animate() {
+            ctx.fillStyle = 'rgba(5, 5, 5, 0.2)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Gravity calculation
+            for (let i = 0; i < bodies.length; i++) {
+                for (let j = i + 1; j < bodies.length; j++) {
+                    const b1 = bodies[i];
+                    const b2 = bodies[j];
+                    
+                    const dx = b2.pos.x - b1.pos.x;
+                    const dy = b2.pos.y - b1.pos.y;
+                    const distSq = dx*dx + dy*dy + 100; // Softening factor
+                    const dist = Math.sqrt(distSq);
+                    
+                    const force = (G * b1.mass * b2.mass) / distSq;
+                    const fx = (dx / dist) * force;
+                    const fy = (dy / dist) * force;
+
+                    b1.acc.x += fx / b1.mass;
+                    b1.acc.y += fy / b1.mass;
+                    b2.acc.x -= fx / b2.mass;
+                    b2.acc.y -= fy / b2.mass;
+                }
+            }
+
+            bodies.forEach(b => {
+                b.update();
+                b.draw();
+            });
+
+            requestAnimationFrame(animate);
+        }
+
+        animate();
+    </script>
+</body>
+</html>
